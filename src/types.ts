@@ -19,6 +19,7 @@ export interface AppSettings {
   logRetentionDays: number;
   maxLogFileSizeMb: number;
   notifyOnCrash: boolean;
+  hideChildWindows: boolean;
 }
 
 export interface ServiceConfig {

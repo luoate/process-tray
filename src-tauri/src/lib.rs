@@ -5,6 +5,7 @@ mod models;
 mod process_manager;
 mod tray;
 mod win_job;
+mod window_hider;
 
 use config::{is_running_as_admin, launch_elevated_instance, set_launch_on_boot, ConfigStore};
 use log_manager::LogManager;

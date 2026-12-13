@@ -165,6 +165,17 @@ export const SettingsModal: React.FC<Props> = ({
             服务异常退出时发送 Windows 桌面通知
           </label>
 
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={form.hideChildWindows}
+              onChange={(e) =>
+                setForm({ ...form, hideChildWindows: e.target.checked })
+              }
+            />
+            自动隐藏脚本派生的子窗口（服务启动后 15 秒内持续扫描收掉弹出的黑窗）
+          </label>
+
           <div className="form-grid">
             <div className="form-row">
               <label className="form-label">一键启动间隔 (ms)</label>

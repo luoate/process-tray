@@ -52,6 +52,8 @@ pub struct AppSettings {
     pub max_log_file_size_mb: u32,
     #[serde(default = "default_true")]
     pub notify_on_crash: bool,
+    #[serde(default = "default_true")]
+    pub hide_child_windows: bool,
 }
 
 fn default_true() -> bool {
@@ -86,6 +88,7 @@ impl Default for AppSettings {
             log_retention_days: 7,
             max_log_file_size_mb: 10,
             notify_on_crash: true,
+            hide_child_windows: true,
         }
     }
 }

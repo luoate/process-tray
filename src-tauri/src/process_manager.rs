@@ -3,6 +3,7 @@ use crate::log_manager::{decode_line_bytes, LogManager};
 use crate::models::{ServiceConfig, ServiceRuntimeState, ServiceSnapshot, ServiceStatus};
 use crate::tray;
 use crate::win_job::JobHandle;
+use crate::window_hider;
 use chrono::Local;
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -12,7 +13,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
 
@@ -23,6 +24,11 @@ use std::os::windows::process::CommandExt;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+/// 自动隐藏子窗口的观察窗口时长：启动后持续扫描这段时间。
+const WINDOW_HIDE_DURATION_MS: u64 = 15000;
+/// 观察窗口内的扫描间隔。
+const WINDOW_HIDE_SCAN_INTERVAL_MS: u64 = 600;
 
 struct RunningInstance {
     pid: u32,
@@ -241,6 +247,11 @@ impl ProcessManager {
             );
         }
 
+        // 自动隐藏子窗口：短周期扫描进程树，把 `start` 弹出的新控制台窗口收掉
+        if self.config_store.get_config().settings.hide_child_windows {
+            spawn_window_hider(self.clone(), svc.id.clone(), pid);
+        }
+
         spawn_exit_watcher(
             app.clone(),
             self.clone(),
@@ -384,6 +395,27 @@ impl ProcessManager {
         let _ = app.emit("service:state", &state);
         tray::refresh_tray(app);
     }
+}
+
+/// 启动一个短周期的窗口隐藏扫描器：在观察窗口内反复枚举服务进程树
+/// （包括 `start` 派生的孙子进程）新建的可见窗口并隐藏。
+fn spawn_window_hider(pm: Arc<ProcessManager>, service_id: String, root_pid: u32) {
+    thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_millis(WINDOW_HIDE_DURATION_MS);
+        // 先稍等进程真正创建窗口
+        thread::sleep(Duration::from_millis(WINDOW_HIDE_SCAN_INTERVAL_MS));
+        while Instant::now() < deadline {
+            // 服务被停止/重启后不再隐藏
+            if !pm.is_running(&service_id) {
+                break;
+            }
+            let tree = window_hider::collect_tree_pids(&[root_pid]);
+            if !tree.is_empty() {
+                window_hider::hide_windows_of(&tree);
+            }
+            thread::sleep(Duration::from_millis(WINDOW_HIDE_SCAN_INTERVAL_MS));
+        }
+    });
 }
 
 fn build_command(svc: &ServiceConfig) -> Result<Command, String> {
